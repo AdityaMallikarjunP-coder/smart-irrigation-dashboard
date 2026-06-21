@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Smart Irrigation — Dashboard</title>
+
+  <!-- Chart.js for live graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Google Fonts: Orbitron (display) + Rajdhani (body) — industrial-tech feel -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+
+  <style>
+    /* ═══════════════════════════════════════════════════
+       CSS CUSTOM PROPERTIES  (change colors here)
+    ═══════════════════════════════════════════════════ */
+    :root {
+      --bg-base      : #0a0f0d;
+      --bg-panel     : #0f1712;
+      --bg-card      : #121c15;
+      --bg-card-alt  : #141f17;
+      --border       : #1e3326;
+      --border-glow  : #2a5c3a;
+
+      --green-bright : #00ff88;
+      --green-mid    : #00cc6a;
+      --green-dim    : #007a40;
+      --green-dark   : #003d20;
+
+      --amber        : #ffaa00;
+      --amber-dark   : #7a4f00;
+      --red-bright   : #ff3a3a;
+      --red-dark     : #5a0000;
+      --blue-bright  : #00cfff;
+      --blue-dark    : #003d5a;
+
+      --text-primary : #e8f5ee;
+      --text-secondary: #7aab8a;
+      --text-muted   : #3d6b4d;
+
+      --font-display : 'Orbitron', monospace;
+      --font-body    : 'Rajdhani', sans-serif;
+
+      --radius       : 4px;
+      --radius-lg    : 8px;
+      --transition   : 0.25s ease;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       GLOBAL RESET & BASE
+    ═══════════════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Scanline overlay for retro-tech feel */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 255, 136, 0.015) 2px,
+        rgba(0, 255, 136, 0.015) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       TOP HEADER BAR
+    ═══════════════════════════════════════════════════ */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      height: 64px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      background: var(--green-dark);
+      border: 1px solid var(--green-dim);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .logo-icon::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(0,255,136,.15) 0%, transparent 100%);
+    }
+
+    .logo h1 {
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--green-bright);
+      text-transform: uppercase;
+    }
+
+    .logo span {
+      display: block;
+      font-family: var(--font-body);
+      font-size: 11px;
+      color: var(--text-secondary);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    /* Status pill in header */
+    #connection-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      border: 1px solid;
+      transition: var(--transition);
+    }
+
+    #connection-status.connected {
+      background: var(--green-dark);
+      border-color: var(--green-dim);
+      color: var(--green-bright);
+    }
+
+    #connection-status.demo {
+      background: var(--amber-dark);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    #connection-status.disconnected {
+      background: var(--red-dark);
+      border-color: var(--red-bright);
+      color: var(--red-bright);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .connected .status-dot { animation: pulse-green 1.5s infinite; }
+    .demo .status-dot      { animation: pulse-amber 1.5s infinite; }
+
+    @keyframes pulse-green {
+      0%,100% { box-shadow: 0 0 0 0 rgba(0,255,136,.6); }
+      50%      { box-shadow: 0 0 0 5px rgba(0,255,136,0); }
+    }
+    @keyframes pulse-amber {
+      0%,100% { box-shadow: 0 0 0 0 rgba(255,170,0,.6); }
+      50%      { box-shadow: 0 0 0 5px rgba(255,170,0,0); }
+    }
+
+    #last-update {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 1px;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       ALERT BANNER
+    ═══════════════════════════════════════════════════ */
+    #alert-bar {
+      display: none;
+      padding: 10px 24px;
+      background: var(--red-dark);
+      border-bottom: 1px solid var(--red-bright);
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    #alert-bar.show { display: flex; }
+
+    .alert-badge {
+      font-family: var(--font-display);
+      font-size: 10px;
+      letter-spacing: 2px;
+      padding: 3px 8px;
+      background: var(--red-bright);
+      color: #000;
+      border-radius: var(--radius);
+      font-weight: 700;
+    }
+
+    .alert-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--red-bright);
+      letter-spacing: 0.5px;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       MAIN LAYOUT
+    ═══════════════════════════════════════════════════ */
+    main {
+      padding: 24px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    /* Section labels */
+    .section-label {
+      font-family: var(--font-display);
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ═══════════════════════════════════════════════════
+       SENSOR CARDS GRID
+    ═══════════════════════════════════════════════════ */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    /* Base card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(0,255,136,.04) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .card:hover {
+      border-color: var(--border-glow);
+      box-shadow: 0 0 20px rgba(0,255,136,.06);
+    }
+
+    /* Corner accent */
+    .card::after {
+      content: '';
+      position: absolute;
+      top: 0; right: 0;
+      width: 40px; height: 40px;
+      border-top: 2px solid var(--border-glow);
+      border-right: 2px solid var(--border-glow);
+      border-radius: 0 var(--radius-lg) 0 0;
+    }
+
+    /* Card states */
+    .card.critical { border-color: var(--red-bright); }
+    .card.critical::after { border-color: var(--red-bright); }
+    .card.critical { box-shadow: 0 0 20px rgba(255,58,58,.1); }
+
+    .card.warning { border-color: var(--amber); }
+    .card.warning::after { border-color: var(--amber); }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .card-icon {
+      width: 32px;
+      height: 32px;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--green-dark);
+      border-radius: var(--radius);
+      border: 1px solid var(--green-dim);
+    }
+
+    .card-label {
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .card-value {
+      font-family: var(--font-display);
+      font-size: 38px;
+      font-weight: 900;
+      color: var(--green-bright);
+      line-height: 1;
+      margin-bottom: 6px;
+      transition: color var(--transition);
+    }
+
+    .card-value.critical { color: var(--red-bright); }
+    .card-value.warning  { color: var(--amber); }
+
+    .card-unit {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--text-secondary);
+      margin-left: 4px;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+
+    /* ── Progress bar ── */
+    .progress-track {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: visible;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: var(--green-bright);
+      transition: width 0.6s ease, background 0.3s ease;
+      position: relative;
+    }
+
+    .progress-fill::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: inherit;
+      box-shadow: 0 0 6px currentColor;
+    }
+
+    .progress-fill.critical { background: var(--red-bright); }
+    .progress-fill.warning  { background: var(--amber); }
+
+    /* ── Circular gauge ── */
+    .gauge-wrap {
+      display: flex;
+      justify-content: center;
+      margin: 8px 0 12px;
+    }
+
+    .gauge {
+      position: relative;
+      width: 90px;
+      height: 90px;
+    }
+
+    .gauge svg {
+      width: 90px;
+      height: 90px;
+      transform: rotate(-90deg);
+    }
+
+    .gauge-bg {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 6;
+    }
+
+    .gauge-fill {
+      fill: none;
+      stroke: var(--green-bright);
+      stroke-width: 6;
+      stroke-linecap: round;
+      stroke-dasharray: 251.2;
+      stroke-dashoffset: 251.2;
+      transition: stroke-dashoffset 0.8s ease, stroke 0.3s ease;
+    }
+
+    .gauge-fill.critical { stroke: var(--red-bright); }
+    .gauge-fill.warning  { stroke: var(--amber); }
+
+    .gauge-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .gauge-pct {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--green-bright);
+      line-height: 1;
+    }
+
+    .gauge-pct.critical { color: var(--red-bright); }
+    .gauge-pct.warning  { color: var(--amber); }
+
+    .gauge-label {
+      font-size: 9px;
+      color: var(--text-muted);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    /* ── Status pill inside card ── */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      border: 1px solid;
+      transition: var(--transition);
+      margin-top: 8px;
+    }
+
+    .status-pill.on {
+      background: rgba(0,255,136,.1);
+      border-color: var(--green-bright);
+      color: var(--green-bright);
+      box-shadow: 0 0 16px rgba(0,255,136,.2);
+    }
+
+    .status-pill.off {
+      background: rgba(255,58,58,.08);
+      border-color: var(--red-bright);
+      color: var(--red-bright);
+    }
+
+    .status-pill .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .status-pill.on .dot { animation: pulse-green 1.2s infinite; }
+
+    /* ── Light status ── */
+    .light-display {
+      font-size: 36px;
+      text-align: center;
+      margin: 8px 0 4px;
+    }
+
+    .light-text {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       PUMP CONTROL CARD (wide)
+    ═══════════════════════════════════════════════════ */
+    .pump-card {
+      grid-column: span 2;
+    }
+
+    @media (max-width: 700px) {
+      .pump-card { grid-column: span 1; }
+    }
+
+    .pump-card .card-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    /* Toggle switch */
+    .pump-toggle {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .toggle-track {
+      width: 64px;
+      height: 32px;
+      border-radius: 16px;
+      background: var(--red-dark);
+      border: 1px solid var(--red-bright);
+      position: relative;
+      cursor: pointer;
+      transition: background 0.3s, border-color 0.3s;
+    }
+
+    .toggle-track.active {
+      background: var(--green-dark);
+      border-color: var(--green-bright);
+      box-shadow: 0 0 12px rgba(0,255,136,.3);
+    }
+
+    .toggle-thumb {
+      position: absolute;
+      top: 4px; left: 4px;
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      background: var(--red-bright);
+      transition: transform 0.3s, background 0.3s;
+    }
+
+    .toggle-track.active .toggle-thumb {
+      transform: translateX(32px);
+      background: var(--green-bright);
+    }
+
+    .toggle-label {
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    .pump-mode-badge {
+      font-size: 10px;
+      letter-spacing: 2px;
+      padding: 3px 8px;
+      border-radius: var(--radius);
+      background: var(--border);
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       CHARTS SECTION
+    ═══════════════════════════════════════════════════ */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    @media (max-width: 800px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      position: relative;
+    }
+
+    .chart-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(0,255,136,.03) 0%, transparent 60%);
+      pointer-events: none;
+      border-radius: var(--radius-lg);
+    }
+
+    .chart-title {
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    canvas { display: block; }
+
+    /* ═══════════════════════════════════════════════════
+       RAW DATA TABLE
+    ═══════════════════════════════════════════════════ */
+    .raw-table {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+
+    .raw-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .raw-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .raw-key {
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .raw-val {
+      font-family: var(--font-display);
+      font-size: 14px;
+      color: var(--green-bright);
+    }
+
+    /* ═══════════════════════════════════════════════════
+       FOOTER
+    ═══════════════════════════════════════════════════ */
+    footer {
+      text-align: center;
+      padding: 20px;
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 2px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ═══════════════════════════════════════════════════
+       RESPONSIVE
+    ═══════════════════════════════════════════════════ */
+    @media (max-width: 600px) {
+      header { padding: 0 16px; }
+      main   { padding: 16px; }
+      .logo h1 { font-size: 11px; }
+      .card-value { font-size: 28px; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ───────────────── HEADER ───────────────── -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🌿</div>
+      <div>
+        <h1>AquaNode</h1>
+        <span>Smart Irrigation System</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <span id="last-update">Connecting…</span>
+      <div id="connection-status" class="disconnected">
+        <span class="status-dot"></span>
+        <span id="status-text">Offline</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ───────────────── ALERT BAR ───────────────── -->
+  <div id="alert-bar">
+    <span class="alert-badge">⚠ ALERT</span>
+    <div id="alert-items"></div>
+  </div>
+
+  <!-- ───────────────── MAIN ───────────────── -->
+  <main>
+
+    <!-- Section: Sensor Cards -->
+    <p class="section-label">Live Sensor Readings</p>
+    <div class="cards-grid">
+
+      <!-- SOIL MOISTURE CARD -->
+      <div class="card" id="card-soil">
+        <div class="card-header">
+          <div class="card-icon">🌱</div>
+          <span class="card-label">Soil Moisture</span>
+        </div>
+        <div class="gauge-wrap">
+          <div class="gauge">
+            <svg viewBox="0 0 90 90">
+              <circle class="gauge-bg"   cx="45" cy="45" r="40"/>
+              <circle class="gauge-fill" cx="45" cy="45" r="40" id="soil-gauge-fill"/>
+            </svg>
+            <div class="gauge-text">
+              <span class="gauge-pct" id="soil-gauge-pct">--%</span>
+              <span class="gauge-label">Wet</span>
+            </div>
+          </div>
+        </div>
+        <div class="card-sub" id="soil-status-text">Reading…</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="soil-progress" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- TEMPERATURE CARD -->
+      <div class="card" id="card-temp">
+        <div class="card-header">
+          <div class="card-icon">🌡️</div>
+          <span class="card-label">Temperature</span>
+        </div>
+        <div class="card-value" id="temp-value">--<span class="card-unit">°C</span></div>
+        <div class="card-sub" id="temp-sub">Reading…</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="temp-progress" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- HUMIDITY CARD -->
+      <div class="card" id="card-hum">
+        <div class="card-header">
+          <div class="card-icon">💧</div>
+          <span class="card-label">Humidity</span>
+        </div>
+        <div class="card-value" id="hum-value">--<span class="card-unit">%</span></div>
+        <div class="card-sub" id="hum-sub">Reading…</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="hum-progress" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- WATER LEVEL CARD -->
+      <div class="card" id="card-water">
+        <div class="card-header">
+          <div class="card-icon">🪣</div>
+          <span class="card-label">Water Tank</span>
+        </div>
+        <div class="gauge-wrap">
+          <div class="gauge">
+            <svg viewBox="0 0 90 90">
+              <circle class="gauge-bg"   cx="45" cy="45" r="40"/>
+              <circle class="gauge-fill" cx="45" cy="45" r="40" id="water-gauge-fill"/>
+            </svg>
+            <div class="gauge-text">
+              <span class="gauge-pct" id="water-gauge-pct">--%</span>
+              <span class="gauge-label">Level</span>
+            </div>
+          </div>
+        </div>
+        <div class="card-sub" id="water-status-text">Reading…</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="water-progress" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- LIGHT STATUS CARD -->
+      <div class="card" id="card-light">
+        <div class="card-header">
+          <div class="card-icon">☀️</div>
+          <span class="card-label">Ambient Light</span>
+        </div>
+        <div class="light-display" id="light-emoji">❓</div>
+        <div class="light-text" id="light-text" style="text-align:center;color:var(--text-muted)">Reading…</div>
+        <div style="margin-top:10px;font-size:11px;color:var(--text-muted);letter-spacing:1px">
+          LDR Pin D7 → Digital
+        </div>
+      </div>
+
+      <!-- PUMP STATUS + CONTROL CARD -->
+      <div class="card pump-card" id="card-pump">
+        <div class="card-header">
+          <div class="card-icon">⚙️</div>
+          <span class="card-label">Water Pump</span>
+          <span class="pump-mode-badge" id="pump-mode">AUTO</span>
+        </div>
+        <div class="pump-card card-inner">
+          <div>
+            <div class="card-sub">Relay → D8 | Auto-controlled</div>
+            <div id="pump-pill" class="status-pill off">
+              <span class="dot"></span>
+              <span id="pump-text">OFF</span>
+            </div>
+          </div>
+          <div class="pump-toggle">
+            <div>
+              <div class="toggle-label" style="margin-bottom:6px">Manual Override</div>
+              <div class="toggle-track" id="pump-toggle" onclick="togglePump()">
+                <div class="toggle-thumb"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /cards-grid -->
+
+    <!-- Section: Charts -->
+    <p class="section-label">Historical Trends</p>
+    <div class="charts-grid">
+
+      <div class="chart-card">
+        <div class="chart-title">🌱 Soil Moisture — Last 30 Readings (%)</div>
+        <canvas id="soilChart" height="160"></canvas>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">🌡️ Temperature — Last 30 Readings (°C)</div>
+        <canvas id="tempChart" height="160"></canvas>
+      </div>
+
+    </div>
+
+    <!-- Section: Raw Data -->
+    <p class="section-label">Raw Serial Data</p>
+    <div class="raw-table">
+      <div class="raw-grid">
+        <div class="raw-item">
+          <span class="raw-key">Soil (analog)</span>
+          <span class="raw-val" id="raw-soil">--</span>
+        </div>
+        <div class="raw-item">
+          <span class="raw-key">Temperature</span>
+          <span class="raw-val" id="raw-temp">--</span>
+        </div>
+        <div class="raw-item">
+          <span class="raw-key">Humidity</span>
+          <span class="raw-val" id="raw-hum">--</span>
+        </div>
+        <div class="raw-item">
+          <span class="raw-key">Water Level (analog)</span>
+          <span class="raw-val" id="raw-water">--</span>
+        </div>
+        <div class="raw-item">
+          <span class="raw-key">Light Status</span>
+          <span class="raw-val" id="raw-light">--</span>
+        </div>
+        <div class="raw-item">
+          <span class="raw-key">Pump Status</span>
+          <span class="raw-val" id="raw-pump">--</span>
+        </div>
+        <div class="raw-item">
+          <span class="raw-key">Serial Format</span>
+          <span class="raw-val" style="font-size:11px;color:var(--text-muted)">soil,temp,hum,water,light,pump</span>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer>
+    SMART IRRIGATION SYSTEM &nbsp;·&nbsp; ARDUINO UNO &nbsp;·&nbsp; ATmega328P &nbsp;·&nbsp; Node.js + Express
+  </footer>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     JAVASCRIPT  — Dashboard logic
+═══════════════════════════════════════════════════════════ -->
+<script>
+// ── Chart.js setup ────────────────────────────────────────────
+//  Shared defaults for a dark-themed chart
+const chartDefaults = {
+  type: 'line',
+  options: {
+    responsive: true,
+    animation: { duration: 400 },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#0f1712',
+        borderColor: '#1e3326',
+        borderWidth: 1,
+        titleColor: '#7aab8a',
+        bodyColor: '#e8f5ee',
+      }
+    },
+    scales: {
+      x: {
+        ticks: { color: '#3d6b4d', font: { size: 10 }, maxRotation: 45 },
+        grid:  { color: 'rgba(30,51,38,0.5)' }
+      },
+      y: {
+        ticks: { color: '#3d6b4d', font: { size: 11 } },
+        grid:  { color: 'rgba(30,51,38,0.5)' }
+      }
+    }
+  }
+};
+
+// Create Soil Moisture chart
+const soilCtx  = document.getElementById('soilChart').getContext('2d');
+const soilChart = new Chart(soilCtx, {
+  ...chartDefaults,
+  data: {
+    labels: [],
+    datasets: [{
+      label: 'Soil Moisture %',
+      data: [],
+      borderColor: '#00ff88',
+      backgroundColor: 'rgba(0,255,136,0.08)',
+      fill: true,
+      tension: 0.4,
+      pointRadius: 3,
+      pointBackgroundColor: '#00ff88',
+    }]
+  },
+  options: {
+    ...chartDefaults.options,
+    scales: {
+      ...chartDefaults.options.scales,
+      y: { ...chartDefaults.options.scales.y, min: 0, max: 100,
+           ticks: { color:'#3d6b4d', callback: v => v + '%' } }
+    }
+  }
+});
+
+// Create Temperature chart
+const tempCtx  = document.getElementById('tempChart').getContext('2d');
+const tempChart = new Chart(tempCtx, {
+  ...chartDefaults,
+  data: {
+    labels: [],
+    datasets: [{
+      label: 'Temperature °C',
+      data: [],
+      borderColor: '#ffaa00',
+      backgroundColor: 'rgba(255,170,0,0.08)',
+      fill: true,
+      tension: 0.4,
+      pointRadius: 3,
+      pointBackgroundColor: '#ffaa00',
+    }]
+  },
+  options: {
+    ...chartDefaults.options,
+    scales: {
+      ...chartDefaults.options.scales,
+      y: { ...chartDefaults.options.scales.y,
+           ticks: { color:'#3d6b4d', callback: v => v + '°C' } }
+    }
+  }
+});
+
+// ── Gauge helper ──────────────────────────────────────────────
+//  SVG circle circumference for r=40 → 2*π*40 ≈ 251.2
+const CIRC = 251.2;
+
+function setGauge(fillEl, pctEl, pct, isCritical, isWarning) {
+  const offset = CIRC - (pct / 100) * CIRC;
+  fillEl.style.strokeDashoffset = offset;
+  pctEl.textContent = pct + '%';
+
+  // Remove old state classes
+  fillEl.classList.remove('critical','warning');
+  pctEl.classList.remove('critical','warning');
+
+  if (isCritical) { fillEl.classList.add('critical'); pctEl.classList.add('critical'); }
+  else if (isWarning) { fillEl.classList.add('warning'); pctEl.classList.add('warning'); }
+}
+
+// ── Progress bar helper ───────────────────────────────────────
+function setProgress(el, pct, isCritical, isWarning) {
+  el.style.width = pct + '%';
+  el.classList.remove('critical','warning');
+  if (isCritical)     el.classList.add('critical');
+  else if (isWarning) el.classList.add('warning');
+}
+
+// ── Card border helper ────────────────────────────────────────
+function setCardState(card, isCritical, isWarning) {
+  card.classList.remove('critical','warning');
+  if (isCritical)     card.classList.add('critical');
+  else if (isWarning) card.classList.add('warning');
+}
+
+// ── Alert system ──────────────────────────────────────────────
+let alerts = new Set();
+
+function updateAlertBar() {
+  const bar   = document.getElementById('alert-bar');
+  const items = document.getElementById('alert-items');
+
+  if (alerts.size === 0) {
+    bar.classList.remove('show');
+    return;
+  }
+
+  bar.classList.add('show');
+  items.innerHTML = [...alerts].map(msg =>
+    `<span class="alert-item">⚠ ${msg}</span>`
+  ).join('');
+}
+
+function setAlert(key, msg, condition) {
+  if (condition) alerts.add(msg);
+  else           alerts.delete(msg);
+}
+
+// ── Manual pump toggle ────────────────────────────────────────
+let manualOverride = false;  // Whether user has toggled pump manually
+let manualState    = 0;      // 0=OFF 1=ON when in manual mode
+
+function togglePump() {
+  manualOverride = !manualOverride;
+  if (manualOverride) manualState = currentPump === 1 ? 0 : 1;
+
+  const toggle = document.getElementById('pump-toggle');
+  const modeEl = document.getElementById('pump-mode');
+
+  if (manualOverride) {
+    // Send command to backend → backend forwards to Arduino serial
+    fetch('http://localhost:3000/pump', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state: manualState })
+    })
+    .then(r => r.json())
+    .then(d => {
+      console.log('Pump command result:', d);
+    });
+
+    toggle.classList.toggle('active', manualState === 1);
+    modeEl.textContent = 'MANUAL';
+    modeEl.style.background = 'rgba(255,170,0,0.15)';
+    modeEl.style.color = '#ffaa00';
+  } else {
+    modeEl.textContent = 'AUTO';
+    modeEl.style.background = '';
+    modeEl.style.color = '';
+    // Let Arduino handle it again (no command needed)
+  }
+}
+
+// ── Main data update function ─────────────────────────────────
+let currentPump = 0;
+
+function updateDashboard(data) {
+  currentPump = data.pump;
+  const soil   = data.soilPercent;   // 0-100
+  const water  = data.waterPercent;  // 0-100
+  const temp   = data.temperature;
+  const hum    = data.humidity;
+  const light  = data.light;
+  const pump   = data.pump;
+
+  // ── Soil moisture ──
+  const soilCritical = soil < 20;
+  const soilWarn     = soil < 40;
+  setGauge(
+    document.getElementById('soil-gauge-fill'),
+    document.getElementById('soil-gauge-pct'),
+    soil, soilCritical, soilWarn
+  );
+  setProgress(document.getElementById('soil-progress'), soil, soilCritical, soilWarn);
+  setCardState(document.getElementById('card-soil'), soilCritical, soilWarn);
+
+  document.getElementById('soil-status-text').textContent =
+    soilCritical ? '⚠ Very dry — irrigation needed' :
+    soilWarn     ? '⚡ Slightly dry' : '✓ Moisture level OK';
+
+  // ── Temperature ──
+  const tempCritical = temp > 40;
+  const tempWarn     = temp > 35;
+  const tempPct      = Math.min(100, Math.round((temp / 50) * 100));
+  document.getElementById('temp-value').innerHTML =
+    `${temp}<span class="card-unit">°C</span>`;
+  document.getElementById('temp-sub').textContent =
+    tempCritical ? '⚠ Very hot!' :
+    tempWarn     ? '⡄ Warm' : '✓ Normal range';
+  setProgress(document.getElementById('temp-progress'), tempPct, tempCritical, tempWarn);
+  setCardState(document.getElementById('card-temp'), tempCritical, tempWarn);
+
+  // ── Humidity ──
+  const humCritical = hum < 20;
+  const humWarn     = hum < 40;
+  document.getElementById('hum-value').innerHTML =
+    `${hum}<span class="card-unit">%</span>`;
+  document.getElementById('hum-sub').textContent =
+    humCritical ? '⚠ Very dry air' :
+    humWarn     ? '⡄ Low humidity' : '✓ Comfortable';
+  setProgress(document.getElementById('hum-progress'), hum, humCritical, humWarn);
+  setCardState(document.getElementById('card-hum'), humCritical, humWarn);
+
+  // ── Water level ──
+  const waterCritical = water < 15;
+  const waterWarn     = water < 30;
+  setGauge(
+    document.getElementById('water-gauge-fill'),
+    document.getElementById('water-gauge-pct'),
+    water, waterCritical, waterWarn
+  );
+  setProgress(document.getElementById('water-progress'), water, waterCritical, waterWarn);
+  setCardState(document.getElementById('card-water'), waterCritical, waterWarn);
+  document.getElementById('water-status-text').textContent =
+    waterCritical ? '⚠ Tank nearly empty!' :
+    waterWarn     ? '⡄ Low water — refill soon' : '✓ Sufficient water';
+
+  // ── Light status ──
+  const isBright = light === 1;
+  document.getElementById('light-emoji').textContent = isBright ? '☀️' : '🌙';
+  document.getElementById('light-text').textContent  = isBright ? 'BRIGHT' : 'DARK';
+  document.getElementById('light-text').style.color  =
+    isBright ? 'var(--amber)' : 'var(--blue-bright)';
+
+  // ── Pump status ──
+  const pumpOn = pump === 1;
+  const pill   = document.getElementById('pump-pill');
+  const pumpTxt= document.getElementById('pump-text');
+  pill.classList.toggle('on', pumpOn);
+  pill.classList.toggle('off', !pumpOn);
+  pumpTxt.textContent = pumpOn ? 'RUNNING' : 'OFF';
+
+  // Keep toggle in sync when in auto mode
+  if (!manualOverride) {
+    document.getElementById('pump-toggle').classList.toggle('active', pumpOn);
+  }
+
+  // ── Raw data ──
+  document.getElementById('raw-soil' ).textContent = data.soil;
+  document.getElementById('raw-temp' ).textContent = temp + ' °C';
+  document.getElementById('raw-hum'  ).textContent = hum + ' %';
+  document.getElementById('raw-water').textContent = data.waterLevel;
+  document.getElementById('raw-light').textContent = light === 1 ? '1 (Bright)' : '0 (Dark)';
+  document.getElementById('raw-pump' ).textContent = pump === 1  ? '1 (ON)'     : '0 (OFF)';
+
+  // ── Alerts ──
+  setAlert('soil',  '🌱 Soil is very dry — irrigation recommended', soilCritical);
+  setAlert('water', '🪣 Water tank is nearly empty — refill required', waterCritical);
+  setAlert('temp',  '🌡️ Temperature critically high', tempCritical);
+  updateAlertBar();
+
+  // ── Timestamp ──
+  document.getElementById('last-update').textContent =
+    'Updated: ' + new Date(data.timestamp).toLocaleTimeString();
+}
+
+// ── Update charts with history data ──────────────────────────
+function updateCharts(history) {
+  soilChart.data.labels   = history.labels;
+  soilChart.data.datasets[0].data = history.soil;
+  soilChart.update('none'); // 'none' = skip animation for live updates
+
+  tempChart.data.labels   = history.labels;
+  tempChart.data.datasets[0].data = history.temperature;
+  tempChart.update('none');
+}
+
+// ── Connection status helper ──────────────────────────────────
+function setConnectionStatus(state) {
+  // state: 'connected' | 'demo' | 'disconnected'
+  const el   = document.getElementById('connection-status');
+  const text = document.getElementById('status-text');
+  el.className = state;
+
+  const labels = {
+    connected   : 'Arduino Live',
+    demo        : 'Demo Mode',
+    disconnected: 'Offline',
+  };
+  text.textContent = labels[state] || state;
+}
+
+// ── Polling loop ──────────────────────────────────────────────
+//  Fetches /data every 1.5 seconds and updates the UI
+
+async function fetchData() {
+  try {
+    const [dataRes, histRes] = await Promise.all([
+      fetch('/data'),
+      fetch('/history')
+    ]);
+
+    if (!dataRes.ok) throw new Error('Server error');
+
+    const data    = await dataRes.json();
+    const history = await histRes.json();
+
+    updateDashboard(data);
+    updateCharts(history);
+
+    // Set connection status
+    if (data.connected)        setConnectionStatus('connected');
+    else if (data.timestamp)   setConnectionStatus('demo');
+    else                       setConnectionStatus('disconnected');
+
+  } catch (err) {
+    console.error('Fetch error:', err);
+    setConnectionStatus('disconnected');
+    document.getElementById('last-update').textContent = 'Connection lost…';
+  }
+}
+
+// Start fetching immediately, then repeat every 1.5 seconds
+fetchData();
+setInterval(fetchData, 1500);
+</script>
+
+</body>
+</html>
