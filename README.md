@@ -143,19 +143,6 @@ git add README.md
 git commit -m "Add project README"
 ```
 
-## Next Improvements
-
-Possible extensions:
-- add WebSocket streaming for faster updates
-- store historical data in a database
-- support multiple sensor nodes
-- add authentication for dashboard access
-
-The backend sends `'1'` or `'0'` over serial to Arduino.
-Make sure the Arduino sketch's `Serial.read()` section is present.
-
----
-
 ## 🐛 Troubleshooting
 
 | Problem | Solution |
@@ -179,16 +166,6 @@ Optional (for auto-restart during development):
 npm install -D nodemon
 npm run dev    # uses nodemon
 ```
-
----
-
-## 🎓 College Demo Tips
-
-1. Run the server before the demo; keep terminal visible to show live data
-2. Demo mode (no Arduino) works perfectly for UI demonstrations
-3. Open DevTools Network tab to show `/data` API calls live
-4. Use a phone as second browser to demonstrate responsiveness
-5. The alert system triggers automatically — dry the soil sensor in air to demo it
 
 ---
 
